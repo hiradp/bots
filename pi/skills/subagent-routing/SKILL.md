@@ -17,7 +17,7 @@ Only these user agents are configured:
 
 The tool enforces both: it dispatches a reviewer only when the current user message carries the template's `Review authorization:` line, and each such message covers one `subagent` call.
 
-All reviewers run as Pi subagents. The review templates select Astra and Sol 6.1 through per-task `model` overrides; there is no separate CLI backend or review packet.
+All reviewers run as Pi subagents. The review templates select Astra 6.2 and Sol 6.2 through per-task `model` overrides; there is no separate CLI backend or review packet.
 
 Do not invent specialized names such as `explorer`, `investigator`, `implementation-reviewer`, `security-reviewer`, or `footgun-reviewer`. Express the specialty in the task given to `worker`, or use the authorized review template.
 

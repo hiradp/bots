@@ -226,9 +226,9 @@ test("parallel Pi reviewers use their selected models and preserve complete find
         { type: "text", text: suffix },
       ];
       const models = [
-        "openai-codex/gpt-6-astra",
-        "openai-codex/gpt-6-astra",
-        "openai-codex/gpt-6.1-sol",
+        "openai-codex/gpt-6.2-astra",
+        "openai-codex/gpt-6.2-astra",
+        "openai-codex/gpt-6.2-sol",
       ];
       const dispatchedModels: string[] = [];
       let tool: ToolDefinition | undefined;

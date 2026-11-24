@@ -2,12 +2,12 @@
   "lastChangelogVersion": "1.5.2",
   "theme": "light/dark",
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6-astra",
+  "defaultModel": "gpt-6.2-astra",
   "defaultThinkingLevel": "high",
   "enabledModels": [
-    "openai-codex/gpt-6.1-sol",
+    "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6-luna",
-    "openai-codex/gpt-6-astra",
+    "openai-codex/gpt-6.2-astra",
     "fireworks/accounts/fireworks/models/kimi-k3",
     "fireworks/accounts/fireworks/models/glm-5p3"
   ],
