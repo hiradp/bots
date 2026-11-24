@@ -1,6 +1,7 @@
 ---
 name: voice
-description: Write, draft, or send a message in the user's own voice: Slack messages and replies, DMs, customer replies, PR and review comments, Linear comments. Use when the user asks to draft, reply, respond, post, send, DM, ping, or tell someone something, or to "make it sound like me".
+description: >-
+  Write, draft, or send a message in the user's own voice: Slack messages and replies, DMs, customer replies, PR and review comments, Linear comments. Use when the user asks to draft, reply, respond, post, send, DM, ping, or tell someone something, or to "make it sound like me".
 ---
 
 # Voice
