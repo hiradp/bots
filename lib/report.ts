@@ -45,8 +45,11 @@ interface Price {
 // Models Pi's catalog doesn't list yet, from Anthropic's published prices.
 const EXTRA_PRICES: Record<string, Price> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+  // Prompts over 100K tokens bill at $0.50 / $2.50; this uses the short-prompt rate.
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
 
 // Anthropic bills 1-hour cache writes at twice the input price; `cacheWrite` is the 5-minute rate.
