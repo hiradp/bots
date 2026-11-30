@@ -3,7 +3,8 @@
 //
 // Pi's /usage aggregator (pi/extensions/usage) does the counting. Pi sessions go through it
 // as-is. Claude Code and Codex transcripts record tokens but not dollars, so their requests are
-// priced here and fed through the same aggregator as Pi-shaped assistant entries.
+// priced here and fed through the same aggregator as Pi-shaped assistant entries. Claude Code
+// sessions are then scaled to the total Claude Code records when they exit.
 //
 // Only the default Claude identity (~/.claude) is counted. Runs a harness starts for another
 // agent without persisting a session (Pi subagents and historical `claude` tool runs) are
@@ -100,7 +101,10 @@ interface Request {
   cost: number;
 }
 
-/** JSONL files under `dir` modified at or after `since`. */
+/**
+ * JSONL files under `dir` modified at or after `since`. A Claude Code subagent transcript
+ * (`<session>/subagents/*.jsonl`) comes along with its session's, so the session is read whole.
+ */
 async function transcripts(dir: string, since: number): Promise<string[]> {
   let names: string[];
   try {
@@ -108,11 +112,15 @@ async function transcripts(dir: string, since: number): Promise<string[]> {
   } catch {
     return [];
   }
-  const files: string[] = [];
+  const modified = new Map<string, number>();
   for (const name of names) {
-    if (!name.endsWith(".jsonl")) continue;
-    const path = join(dir, name);
-    if ((await stat(path)).mtimeMs >= since) files.push(path);
+    if (name.endsWith(".jsonl")) modified.set(name, (await stat(join(dir, name))).mtimeMs);
+  }
+  const files: string[] = [];
+  for (const [name, mtime] of modified) {
+    const session = /^(.*)\/subagents\/[^/]+\.jsonl$/.exec(name)?.[1];
+    const sessionMtime = session ? (modified.get(`${session}.jsonl`) ?? 0) : 0;
+    if (mtime >= since || sessionMtime >= since) files.push(join(dir, name));
   }
   return files;
 }
@@ -133,17 +141,41 @@ const count = (value: unknown): number =>
 
 const perMillion = (tokens: number, price: number): number => (tokens * price) / 1_000_000;
 
+/** Claude Code's own running cost for a session, from its last `cost-state` line. */
+interface SessionCost {
+  /** The newest transcript timestamp before the line: requests up to here are in the total. */
+  at: number;
+  /** Dollars per model, with context-window suffixes such as `[1m]` dropped. */
+  models: Map<string, number>;
+}
+
 // Claude Code writes one line per content block, each repeating the message's usage, so requests
 // are keyed by message and request id. Output usage can grow across those lines; the largest wins.
 async function claudeRequests(since: number, prices: Map<string, Price>): Promise<Request[]> {
-  const requests = new Map<string, Request>();
+  const requests = new Map<string, Request & { session: string }>();
+  const sessionCosts = new Map<string, SessionCost>();
   for (const file of await transcripts(join(CLAUDE_DIR, "projects"), since)) {
+    let lastTimestamp = 0;
     for (const line of jsonLines(await readFile(file, "utf8"))) {
+      const timestamp = Date.parse(line.timestamp);
+      if (Number.isFinite(timestamp)) lastTimestamp = timestamp;
+      if (line.type === "cost-state" && typeof line.sessionId === "string") {
+        const models = new Map<string, number>();
+        for (const [id, usage] of Object.entries<any>(line.modelUsage ?? {})) {
+          const model = id.replace(/\[[^\]]*\]$/, "");
+          if (typeof usage?.costUSD === "number") {
+            models.set(model, (models.get(model) ?? 0) + usage.costUSD);
+          }
+        }
+        sessionCosts.set(line.sessionId, { at: lastTimestamp, models });
+        continue;
+      }
+
       const message = line.message;
       const usage = message?.usage;
       if (line.type !== "assistant" || !usage || message.model === "<synthetic>") continue;
-      const timestamp = Date.parse(line.timestamp);
-      if (!(timestamp >= since)) continue;
+      // Requests before `since` stay until scaling, which needs the whole session.
+      if (!Number.isFinite(timestamp)) continue;
 
       const key = `${message.id}:${line.requestId}`;
       const output = count(usage.output_tokens);
@@ -154,8 +186,9 @@ async function claudeRequests(since: number, prices: Map<string, Price>): Promis
       const write5m = writes
         ? count(writes.ephemeral_5m_input_tokens)
         : count(usage.cache_creation_input_tokens);
-      const request: Request = {
+      const request: Request & { session: string } = {
         key,
+        session: typeof line.sessionId === "string" ? line.sessionId : "",
         timestamp,
         model: message.model,
         project: typeof line.cwd === "string" ? line.cwd : "",
@@ -179,7 +212,54 @@ async function claudeRequests(since: number, prices: Map<string, Price>): Promis
       requests.set(key, request);
     }
   }
-  return [...requests.values()];
+  const all = [...requests.values()];
+  scaleToSessionCosts(all, sessionCosts);
+  return all.filter((request) => request.timestamp >= since);
+}
+
+// Claude Code also bills calls its transcripts don't record as assistant messages, such as
+// auto-mode permission checks and titles, so transcript prices run 5-35% under its own total.
+// Each session's requests up to its last `cost-state` line are scaled to that total, model by
+// model. Requests after the line (a session still open) keep their transcript price.
+function scaleToSessionCosts(
+  requests: (Request & { session: string })[],
+  sessionCosts: Map<string, SessionCost>,
+): void {
+  const bySession = new Map<string, Request[]>();
+  for (const request of requests) {
+    const cost = sessionCosts.get(request.session);
+    if (!cost || request.timestamp > cost.at) continue;
+    const covered = bySession.get(request.session);
+    if (covered) covered.push(request);
+    else bySession.set(request.session, [request]);
+  }
+
+  for (const [session, covered] of bySession) {
+    const target = sessionCosts.get(session)!.models;
+    const base = new Map<string, number>();
+    for (const request of covered) {
+      base.set(request.model, (base.get(request.model) ?? 0) + request.cost);
+    }
+    const baseTotal = [...base.values()].reduce((sum, cost) => sum + cost, 0);
+    if (baseTotal <= 0) continue;
+
+    // Models on only one side are pooled: the target's leftover dollars go to the transcript's
+    // leftover requests, or across every request when the transcript has none left over.
+    const matches = (model: string) => target.has(model) && base.get(model)! > 0;
+    let restTarget = 0;
+    for (const [model, cost] of target) if (!matches(model)) restTarget += cost;
+    let restBase = 0;
+    for (const [model, cost] of base) if (!matches(model)) restBase += cost;
+    for (const request of covered) {
+      const cost = request.cost;
+      if (matches(request.model)) {
+        request.cost = (cost * target.get(request.model)!) / base.get(request.model)!;
+      } else if (restBase > 0) {
+        request.cost = (cost * restTarget) / restBase;
+      }
+      if (restBase <= 0) request.cost += (restTarget * cost) / baseTotal;
+    }
+  }
 }
 
 interface RateLimitSnapshot {
@@ -724,7 +804,7 @@ function render(summary: Summary): string {
   }
   lines.push(divider("└", "┴", "┘"));
 
-  lines.push("Spend is API-equivalent; Claude and Codex are priced from token counts.");
+  lines.push("Spend is API-equivalent from token counts, Claude scaled to its session totals.");
   if (summary.unpriced.length > 0) lines.push(`No price for: ${summary.unpriced.join(", ")}`);
   return lines.join("\n");
 }
