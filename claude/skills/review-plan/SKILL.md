@@ -1,6 +1,6 @@
 ---
 name: review-plan
-description: Review an implementation plan with four parallel reviewers (Opus, Fable, GPT-6.2 Astra, and GPT-6.2 Sol), then verify and merge their findings. Use only when the user invokes /review-plan.
+description: Review an implementation plan with five parallel reviewers (Opus, Fable, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-plan.
 argument-hint: "[plan path or additional instructions]"
 disable-model-invocation: true
 ---
@@ -15,6 +15,7 @@ Run exactly one read-only review pass over the plan named in $ARGUMENTS, or the 
 | Fable | `plan-reviewer` subagent, model `fable` |
 | Astra | `codex exec`, model `gpt-6.2-astra` |
 | Sol | `codex exec`, model `gpt-6.2-sol` |
+| Neon | `pi --print`, model `google/gemini-4-neon` |
 
 Both files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
 
@@ -41,13 +42,13 @@ Review skill: <absolute path>
 
 Then give every pass the same content: repository root, original requirements, additional instructions, prior findings, and paths to existing context documents or known relevant source files. Pass files by path rather than pasting their contents. Ask for a full independent plan review, and never include another reviewer's output.
 
-The GPT passes have no subagent definition, so their tasks also start with:
+The GPT and Neon passes run outside Claude Code, so include the reviewer brief in each of their task headers:
 
 ```text
 Reviewer brief: <absolute path>. Read it before anything else and follow it as your instructions; ignore its frontmatter.
 ```
 
-## 3. Dispatch all four passes in one message
+## 3. Dispatch all five passes in one message
 
 - **Opus:** an Agent call with subagent type `plan-reviewer` and the Opus task as its prompt.
 - **Fable:** an Agent call with subagent type `plan-reviewer`, model `fable`, and the Fable task as its prompt.
@@ -61,13 +62,20 @@ Reviewer brief: <absolute path>. Read it before anything else and follow it as y
 
   Don't add `--ephemeral`: the saved Codex session is how `bots report` counts the pass's usage. Never add flags that widen the sandbox, such as `--add-dir`, `--sandbox workspace-write`, or `--dangerously-bypass-approvals-and-sandbox`. The read-only sandbox lets the reviewer read any path, including a plan outside the repository, and run read-only Git commands. It blocks writes.
 
+- **Neon:** one background Bash call using Pi's configured Google credential and only read-only file tools:
+
+  ```bash
+  cd "<repo root>" && pi --print --model google/gemini-4-neon --no-mcp --tools read,grep,find,ls \
+    < "<scratch>/task-neon.md" > "<scratch>/neon.md" 2> "<scratch>/neon.log"
+  ```
+
 ## 4. Wait for every pass
 
-A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the review incomplete. A GPT pass is usable only when `codex exec` exits 0 and its `-o` file holds the review; use the log only to diagnose failures. If any pass is unusable, report which passes failed or did not start and stop without retrying, synthesizing a review from the rest, or saying `No confirmed findings.` Another pass requires a new explicit invocation.
+A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the review incomplete. A GPT pass is usable only when `codex exec` exits 0 and its `-o` file holds the review; use the log only to diagnose failures. For Neon, require exit 0 and a complete review in `neon.md`, not a refusal, error, or partial answer; use `neon.log` for diagnostics only. If any pass is unusable, report which passes failed or did not start and stop without retrying, synthesizing a review from the rest, or saying `No confirmed findings.` Another pass requires a new explicit invocation.
 
 ## 5. Verify and synthesize
 
-After all four passes return usable output, load the `review` skill and verify each allegation against the plan and the repository. Deduplicate overlaps, discard ungrounded claims, and keep meaningful disagreements as questions.
+After all five passes return usable output, load the `review` skill and verify each allegation against the plan and the repository. Deduplicate overlaps, discard ungrounded claims, and keep meaningful disagreements as questions.
 
 Report confirmed findings first, ordered by severity, with reviewer attribution. Follow with questions, a short `Dropped` list giving each discarded pass allegation a one-line reason, prior-finding dispositions, testing gaps, and review coverage. In review coverage, record the plan reviewed, one line of pass outcomes (with detail only for a failed or limited pass), and any coverage limitations. If no confirmed defects remain, say `No confirmed findings.`
 
