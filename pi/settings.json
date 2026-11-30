@@ -1,10 +1,11 @@
 {
   "lastChangelogVersion": "1.5.2",
   "theme": "light/dark",
-  "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6.2-astra",
+  "defaultProvider": "google",
+  "defaultModel": "gemini-4-neon",
   "defaultThinkingLevel": "high",
   "enabledModels": [
+    "google/gemini-4-neon",
     "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6-luna",
     "openai-codex/gpt-6.2-astra",
