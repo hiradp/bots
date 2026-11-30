@@ -40,9 +40,9 @@ This changes visibility only: it adds no steering, per-child cancellation, autom
 - [`worker`](../../agents/worker.md) implements focused delegated tasks with the dispatching session's model and default tools, minus `subagent` and `claude`. It shares the selected working directory with the parent and sibling agents, so parallel workers should receive non-overlapping scopes.
 - [`plan-reviewer`](../../agents/plan-reviewer.md) verifies implementation plans against their requirements and repository using read-only file tools.
 - [`code-reviewer`](../../agents/code-reviewer.md) follows the review skill with either a `correctness/completeness` or `simplicity` focus. Its prompt restricts Bash to read-only inspection, but that restriction is behavioral rather than an OS sandbox.
-- `/review-plan` dispatches Astra 6.2 and Sol 6.2 as two Pi siblings.
-- `/review-code` dispatches Astra 6.2 for correctness, Astra 6.2 for simplicity, and Sol 6.2 for correctness as three Pi siblings.
+- `/review-plan` dispatches Astra 6.2, Sol 6.2, and Gemini 4 Neon for independent plan reviews.
+- `/review-code` dispatches Astra 6.2, Sol 6.2, and Gemini 4 Neon for correctness, plus Astra 6.2 for simplicity.
 
 Both templates leave synthesis and changes in the original session. A later review requires a new explicit invocation; there is no automatic review/fix/re-review loop.
 
-All reviewers investigate the repository independently through Pi. Model overrides use provider/model IDs: `openai-codex/gpt-6.2-astra` and `openai-codex/gpt-6.2-sol` in the review templates.
+All reviewers investigate the repository independently through Pi. Model overrides use provider/model IDs: `openai-codex/gpt-6.2-astra`, `openai-codex/gpt-6.2-sol`, and `google/gemini-4-neon` in the review templates.
