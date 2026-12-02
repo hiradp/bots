@@ -17,10 +17,11 @@ Run exactly one read-only review pass over $ARGUMENTS, or the current working-tr
 | Simplicity · Astra | `codex exec` | `simplicity` |
 | Correctness · Neon | `pi --print`, model `google/gemini-4-neon` | `correctness/completeness` |
 
-Both files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
+These files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
 
 - Review skill: `<config dir>/skills/review/SKILL.md`
 - Reviewer brief: `<config dir>/agents/code-reviewer.md`
+- Report format: `<config dir>/skills/review-code/report.md`
 
 ## 1. Establish the target
 
@@ -79,7 +80,7 @@ A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the r
 
 After all five passes return usable output, load the `review` skill and verify each allegation and redundant-test candidate against the exact target. Deduplicate overlaps, discard ungrounded claims and style preferences, and keep meaningful disagreements as questions. For a working-tree target, check that findings still refer to the reviewed state; disclose changes made during the review rather than claiming the review covers them.
 
-Report confirmed findings first, ordered by severity, with reviewer and focus attribution. Follow with questions, a short `Dropped` list giving each discarded pass allegation a one-line reason, prior-finding dispositions, testing gaps, redundant tests, and review coverage as applicable. Keep removable low-value tests separate from defects. In review coverage, record the reviewed revision or state, one line of pass outcomes (with detail only for a failed or limited pass), and the checks that were or weren't run. If no confirmed defects remain, say `No confirmed findings.`
+Write the report in the layout from the report format file. Attribute each finding to its reviewers and focus, give each discarded pass allegation a one-line reason under `Dropped`, and keep removable low-value tests separate from defects. In coverage, record the reviewed revision or state, the pass outcomes (with detail only for a failed or limited pass), and the checks that were or weren't run.
 
 Synthesis is mandatory after a successful dispatch. If new input arrives after the results but before synthesis, present the review first and defer the new request.
 

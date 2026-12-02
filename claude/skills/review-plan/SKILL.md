@@ -17,10 +17,11 @@ Run exactly one read-only review pass over the plan named in $ARGUMENTS, or the 
 | Sol | `codex exec`, model `gpt-6.2-sol` |
 | Neon | `pi --print`, model `google/gemini-4-neon` |
 
-Both files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
+These files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
 
 - Review skill: `<config dir>/skills/review/SKILL.md`
 - Reviewer brief: `<config dir>/agents/plan-reviewer.md`
+- Report format: `<config dir>/skills/review-code/report.md`
 
 ## 1. Establish the plan
 
@@ -77,7 +78,7 @@ A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the r
 
 After all five passes return usable output, load the `review` skill and verify each allegation against the plan and the repository. Deduplicate overlaps, discard ungrounded claims, and keep meaningful disagreements as questions.
 
-Report confirmed findings first, ordered by severity, with reviewer attribution. Follow with questions, a short `Dropped` list giving each discarded pass allegation a one-line reason, prior-finding dispositions, testing gaps, and review coverage. In review coverage, record the plan reviewed, one line of pass outcomes (with detail only for a failed or limited pass), and any coverage limitations. If no confirmed defects remain, say `No confirmed findings.`
+Write the report in the layout from the report format file. Attribute each finding to its reviewers, and give each discarded pass allegation a one-line reason under `Dropped`. In coverage, record the plan reviewed, the pass outcomes (with detail only for a failed or limited pass), and any coverage limitations.
 
 Synthesis is mandatory after a successful dispatch. If new input arrives after the results but before synthesis, present the review first and defer the new request.
 
