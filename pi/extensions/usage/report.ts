@@ -443,9 +443,11 @@ function finalizePeriod(period: MutablePeriodUsage): PeriodUsage {
   return { key: period.key, start: period.start, totals: { ...period.totals }, models };
 }
 
+/** `include` limits the report to some events, such as one provider's. */
 export function aggregateUsage(
   sessions: readonly (readonly SessionEntry[])[],
   now = new Date(),
+  include: (event: { provider: string; model: string }) => boolean = () => true,
 ): UsageReport {
   const generatedAt = now.getTime();
   if (!Number.isFinite(generatedAt)) throw new Error("Cannot aggregate usage for an invalid date");
@@ -471,6 +473,7 @@ export function aggregateUsage(
   for (const entries of sessions) {
     for (const entry of entries) {
       for (const event of eventsFromEntry(entry, window)) {
+        if (!include(event)) continue;
         if (seen.has(event.fingerprint)) {
           deduplicatedEntries++;
           continue;

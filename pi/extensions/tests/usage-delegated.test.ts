@@ -366,3 +366,32 @@ test("renders delegated agents between primary models and session overhead", () 
     ],
   );
 });
+
+test("splits a session's usage by provider, including a subagent's child runs", () => {
+  const neon = usage(50, 10, 0, 0, 0.2);
+  const session = [
+    assistantEntry("primary", "claude-sonnet-4-5", usage(100, 20, 0, 0, 1)),
+    subagentEntry(
+      "subagent",
+      [
+        {
+          model: "google/gemini-4-neon",
+          messages: [nestedAssistant({ provider: "google", model: "gemini-4-neon", usage: neon })],
+          usage: neon,
+        },
+      ],
+      neon,
+    ),
+  ];
+  const isGoogle = (event: { provider: string }) => event.provider === "google";
+
+  const google = aggregateUsage([session], now, isGoogle).periods.day;
+  const rest = aggregateUsage([session], now, (event) => !isGoogle(event)).periods.day;
+
+  assert.deepEqual(
+    google.models.map((model) => model.model),
+    ["gemini-4-neon"],
+  );
+  assert.equal(google.totals.cost, 0.2);
+  assert.equal(rest.totals.cost, 1);
+});

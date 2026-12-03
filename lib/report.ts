@@ -2,7 +2,8 @@
 // Codex, printed as one table. Run through `bots report`.
 //
 // Pi's /usage aggregator (pi/extensions/usage) does the counting. Pi sessions go through it
-// as-is. Claude Code and Codex transcripts record tokens but not dollars, so their requests are
+// as-is, with Google's models split into their own row: Pi reaches them with an API key, so that
+// spend is billed per token rather than drawn from a subscription. Claude Code and Codex transcripts record tokens but not dollars, so their requests are
 // priced here and fed through the same aggregator as Pi-shaped assistant entries. Claude Code
 // sessions are then scaled to the total Claude Code records when they exit.
 //
@@ -848,15 +849,12 @@ for (const harness of [
   }
 }
 
+const piEntries = pi.sessions.map((session) => session.entries);
+const isGoogle = (event: { provider: string }) => event.provider === "google";
 const summary = summarize(
   [
-    [
-      "PI",
-      aggregateUsage(
-        pi.sessions.map((session) => session.entries),
-        now,
-      ),
-    ],
+    ["PI", aggregateUsage(piEntries, now, (event) => !isGoogle(event))],
+    ["GEMINI", aggregateUsage(piEntries, now, isGoogle)],
     ["CLAUDE", aggregate("claude", claude, now)],
     ["CODEX", aggregate("codex", codex.requests, now)],
   ],
