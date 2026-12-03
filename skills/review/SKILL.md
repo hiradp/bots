@@ -125,6 +125,8 @@ Questions and speculative risks are not findings and must not receive a defect s
 
 ## Report format
 
+When synthesizing the passes of a multi-reviewer command such as `/review-code` or `/review-plan`, use the layout in `report.md` next to this file instead of the format below.
+
 For every PR review, begin with a `## PR summary` section. In one or two sentences, explain what the PR changes and its intended effect, grounded in the reviewed diff rather than just repeating the PR title. Include this summary in re-reviews too.
 
 Follow the PR summary with confirmed findings, ordered by severity and then by impact. For other review targets, begin with findings. Do not start with praise or process narration.

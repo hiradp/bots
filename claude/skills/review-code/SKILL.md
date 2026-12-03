@@ -21,7 +21,7 @@ These files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claud
 
 - Review skill: `<config dir>/skills/review/SKILL.md`
 - Reviewer brief: `<config dir>/agents/code-reviewer.md`
-- Report format: `<config dir>/skills/review-code/report.md`
+- Report format: `<config dir>/skills/review/report.md`
 
 ## 1. Establish the target
 
