@@ -24,6 +24,15 @@ Bring the repository in the current directory up to current, safe versions and c
 4. Find the toolchain the repository declares (`rust-toolchain.toml`, the `go` and `toolchain` lines in `go.mod`, `.nvmrc`, `.tool-versions`, `packageManager` in `package.json`) and confirm the binaries on `PATH` are the ones it selects. If another install shadows a toolchain manager's proxies, such as a system `cargo` ahead of rustup's in `${CARGO_HOME:-$HOME/.cargo}/bin`, put the manager's directory first for each command rather than changing shell configuration.
 5. Find the repository's check and test commands (justfile, Makefile, package scripts, or the CI workflow steps) and run them as a baseline. Diagnose baseline failures before upgrading, so you can tell existing failures from regressions.
 
+## Registry policies
+
+Installs may go through a registry proxy or package firewall set up for the machine, such as a registry in `.npmrc` that applies Socket's policies, and through the repository's own rules, such as release-age minimums or build-script allowlists. Treat a refusal as a policy decision, not an error to get past:
+
+- Recognize it: a 403, or a blocked or policy message from the registry, while fetching a package.
+- Take the newest version the policy allows that still fits the manifest. If none does, keep the current version and report the package, the refused version, and the reason the registry gave.
+- Never work around it: no other registry, `--registry` flag, edits to `.npmrc` or package-manager settings, policy exceptions, tarball or git installs, or disabled checks.
+- Never read, print, or copy registry credentials. Find the registry with the package manager's config command (`npm config get registry`) rather than by reading its config files.
+
 ## 1. Dependencies
 
 First refresh the lockfile to the newest versions the manifest already allows:
@@ -35,7 +44,7 @@ First refresh the lockfile to the newest versions the manifest already allows:
 Then, for each direct dependency with a newer breaking release (a new major version, a new minor for `0.x` packages, or a new `/vN` module path in Go), read its changelog and upgrade it in the manifest. Find candidates with the ecosystem's own report (`cargo update --verbose`, `go list -m -u` on direct modules, `pnpm outdated`, `npm outdated`) or the registry. Fix breakage in code and tests.
 
 - Skip pre-releases (alpha, beta, rc).
-- Keep existing pins, release-age policies, and lifecycle-script policies. If one blocks a release, report it instead of adding an exception. Do not use force flags or blanket fix commands such as `npm audit fix --force`.
+- Keep existing pins. Do not use force flags or blanket fix commands such as `npm audit fix --force`.
 - If an upgrade needs a large rewrite or changes behavior users would notice, stop and ask before taking it.
 
 ## 2. Advisories
@@ -105,4 +114,4 @@ Needs you: clap 5 is out but renames derive attributes across every command; ski
 Left alone: README.md had unrelated edits before the run.
 ```
 
-Always include Security, Highlight, and Checks; when no change stands out, write `Highlight: nothing notable`. Omit the other lines when they have nothing to say.
+List versions the registry refused under Needs you. Always include Security, Highlight, and Checks; when no change stands out, write `Highlight: nothing notable`. Omit the other lines when they have nothing to say.
