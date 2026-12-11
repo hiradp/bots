@@ -9,11 +9,11 @@ Perform a technical review grounded in the repository and the exact target under
 
 ## Delegation boundary
 
-- This skill does not authorize subagent use. Review directly in the current session unless the user invokes a multi-reviewer command such as `/review-code` or `/review-plan`.
-- Each of those commands authorizes exactly one parallel dispatch and one review pass. A further pass requires a new, explicit user request.
+- This skill does not authorize subagent use. Review directly in the current session unless the user invokes a multi-reviewer command such as `/review-code` or `/review-plan`, or asks for one by name.
+- Each invocation of those commands authorizes exactly one parallel dispatch and one review pass. A further pass requires an explicit user request, which may be given up front, such as "keep going until there are no findings".
 - Never invoke reviewer subagents for implementation, general analysis, exploration, call tracing, research, or routine post-change validation.
 - Never substitute `code-reviewer` or `plan-reviewer` for an unknown or unavailable agent. Do not guess agent names.
-- Do not run an autonomous review/fix/re-review loop within one user request.
+- Do not run a review/fix/re-review loop unless the user explicitly asks for one.
 
 ## Default to read-only
 

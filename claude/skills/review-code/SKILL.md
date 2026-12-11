@@ -1,13 +1,12 @@
 ---
 name: review-code
-description: Review code with five parallel reviewers (Opus, Sonnet, GPT-6 Astra, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-code.
+description: Review code with five parallel reviewers (Opus, Sonnet, GPT-6 Astra, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-code or asks for review-code by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
 argument-hint: "[target or additional instructions]"
-disable-model-invocation: true
 ---
 
 # Review code
 
-Run exactly one read-only review pass over $ARGUMENTS, or the current working-tree change when no target is given. Do not bypass an unavailable backend, retry a failed pass, or silently omit a reviewer.
+Each invocation runs exactly one read-only review pass over $ARGUMENTS, or the current working-tree change when no target is given. Do not bypass an unavailable backend, retry a failed pass, or silently omit a reviewer.
 
 | Pass | Runs as | Focus |
 |---|---|---|
@@ -74,7 +73,7 @@ Neon has file tools but no shell. Give it a scratchpad path to the exact target 
 
 ## 4. Wait for every pass
 
-A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the review incomplete. An Astra pass is usable only when `codex exec` exits 0 and its `-o` file holds the review; use the log only to diagnose failures. For Neon, require exit 0 and a complete review in `neon.md`, not a refusal, error, or partial answer; use `neon.log` for diagnostics only. If any pass is unusable, report which passes failed or did not start and stop without retrying, synthesizing a review from the rest, or saying `No confirmed findings.` Another pass requires a new explicit invocation.
+A failed, canceled, timed-out, empty, unsupported, or truncated pass makes the review incomplete. An Astra pass is usable only when `codex exec` exits 0 and its `-o` file holds the review; use the log only to diagnose failures. For Neon, require exit 0 and a complete review in `neon.md`, not a refusal, error, or partial answer; use `neon.log` for diagnostics only. If any pass is unusable, report which passes failed or did not start and stop without retrying, synthesizing a review from the rest, or saying `No confirmed findings.` An incomplete review also ends a requested review/fix loop; running it again is the user's call.
 
 ## 5. Verify and synthesize
 
@@ -84,4 +83,8 @@ Write the report in the layout from the report format file. Attribute each findi
 
 Synthesis is mandatory after a successful dispatch. If new input arrives after the results but before synthesis, present the review first and defer the new request.
 
-Do not modify code, Git state, or external systems. Stop after reporting; do not fix findings or re-review automatically.
+Do not modify code, Git state, or external systems during the pass. Stop after reporting unless the user's request explicitly asks for more.
+
+## 6. Fix and repeat, only when asked
+
+When the user explicitly asked to fix findings, fix the confirmed ones after the report. When they also asked to repeat until clean, invoke this skill again on the updated target and pass the earlier findings and their outcomes as prior findings. Stop when a pass has no confirmed findings, or when a finding can't be reconciled: it needs the user's decision, conflicts with the requirements or another reviewer, or returns after a fix. Report that finding instead of looping on it.
