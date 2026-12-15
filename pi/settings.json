@@ -8,7 +8,7 @@
     "google/gemini-4-neon",
     "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6-luna",
-    "openai-codex/gpt-6.2-astra",
+    "openai-codex/gpt-6.3-astra",
     "fireworks/accounts/fireworks/models/kimi-k3",
     "fireworks/accounts/fireworks/models/glm-5p3"
   ],

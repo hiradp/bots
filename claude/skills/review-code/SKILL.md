@@ -1,6 +1,6 @@
 ---
 name: review-code
-description: Review code with five parallel reviewers (Opus, Sonnet, GPT-6 Astra, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-code or asks for review-code by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
+description: Review code with five parallel reviewers (Opus, Sonnet, GPT-6.3 Astra, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-code or asks for review-code by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
 argument-hint: "[target or additional instructions]"
 ---
 
@@ -57,7 +57,7 @@ Neon has file tools but no shell. Give it a scratchpad path to the exact target 
 - **Astra:** one background Bash call per pass:
 
   ```bash
-  codex exec --sandbox read-only -C "<repo root>" -m gpt-6-astra \
+  codex exec --sandbox read-only -C "<repo root>" -m gpt-6.3-astra \
     -c model_reasoning_effort=high -o "<scratch>/astra-<focus>.md" - \
     < "<scratch>/task-astra-<focus>.md" > "<scratch>/astra-<focus>.log" 2>&1
   ```

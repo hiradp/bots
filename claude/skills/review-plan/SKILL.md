@@ -1,6 +1,6 @@
 ---
 name: review-plan
-description: Review an implementation plan with five parallel reviewers (Opus, Fable, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-plan or asks for review-plan by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
+description: Review an implementation plan with five parallel reviewers (Opus, Fable, GPT-6.3 Astra, GPT-6.2 Sol, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-plan or asks for review-plan by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
 argument-hint: "[plan path or additional instructions]"
 ---
 
@@ -12,7 +12,7 @@ Each invocation runs exactly one read-only review pass over the plan named in $A
 |---|---|
 | Opus | `plan-reviewer` subagent |
 | Fable | `plan-reviewer` subagent, model `fable` |
-| Astra | `codex exec`, model `gpt-6.2-astra` |
+| Astra | `codex exec`, model `gpt-6.3-astra` |
 | Sol | `codex exec`, model `gpt-6.2-sol` |
 | Neon | `pi --print`, model `google/gemini-4-neon` |
 
@@ -52,7 +52,7 @@ Reviewer brief: <absolute path>. Read it before anything else and follow it as y
 
 - **Opus:** an Agent call with subagent type `plan-reviewer` and the Opus task as its prompt.
 - **Fable:** an Agent call with subagent type `plan-reviewer`, model `fable`, and the Fable task as its prompt.
-- **Astra and Sol:** one background Bash call per pass, with `<model>` set to `gpt-6.2-astra` or `gpt-6.2-sol`:
+- **Astra and Sol:** one background Bash call per pass, with `<model>` set to `gpt-6.3-astra` or `gpt-6.2-sol`:
 
   ```bash
   codex exec --sandbox read-only -C "<repo root>" -m <model> \
