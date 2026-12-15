@@ -294,7 +294,8 @@ _sync_claude_spinner_verbs() {
 _link_codex() {
   local stow="/opt/homebrew/bin/stow"
 
-  mkdir -p "$HOME/.codex"
+  # Keep Codex's generated .system skills out of the Stow package.
+  mkdir -p "$HOME/.codex/skills"
   _remove_legacy_links "$HOME/.codex" "$HOME_DIR/config/codex"
   _remove_dangling_links "$HOME/.codex" "$BOTS_DIR"
   _prepare_codex_hooks

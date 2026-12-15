@@ -2,3 +2,8 @@
 !/.gitignore
 !/config.managed.toml
 !/hooks.json
+!/review.sh
+!/skills/
+/skills/*
+!/skills/review-code/
+!/skills/review-plan/
