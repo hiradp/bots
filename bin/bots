@@ -131,15 +131,13 @@ _install_pi_deps() {
 }
 
 _link_pi() {
-  local stow="/opt/homebrew/bin/stow"
-
   mkdir -p "$HOME/.pi/agent"
   _remove_legacy_links "$HOME/.pi/agent" \
     "${PI_CONFIG_DIR:-$HOME/Code/hiradp/pi-config}" \
     "$HOME_DIR/config/pi"
   _remove_dangling_links "$HOME/.pi/agent" "$BOTS_DIR"
-  $stow -d "$BOTS_DIR" -D pi -t "$HOME/.pi/agent" 2>/dev/null || true
-  $stow -d "$BOTS_DIR" pi -t "$HOME/.pi/agent"
+  stow -d "$BOTS_DIR" -D pi -t "$HOME/.pi/agent" 2>/dev/null || true
+  stow -d "$BOTS_DIR" pi -t "$HOME/.pi/agent"
 
   _link_file "$(_instructions_file)" "$HOME/.pi/agent/APPEND_SYSTEM.md"
   _link_file "$BOTS_DIR/spinner-verbs.json" "$HOME/.pi/agent/spinner-verbs.json"
@@ -153,7 +151,6 @@ _link_pi() {
 # Creating agents/ and skills/ first keeps Stow from folding them into links to
 # the repo, which would send the shared skill links into claude/skills.
 _link_claude() {
-  local stow="/opt/homebrew/bin/stow"
   local dir
   local entry
 
@@ -164,8 +161,8 @@ _link_claude() {
   _remove_legacy_links "$HOME/.claude" "$HOME_DIR/config/claude"
   _remove_dangling_links "$HOME/.claude" "$BOTS_DIR"
   _remove_dangling_links "$HOME/.claude-ps" "$BOTS_DIR"
-  $stow -d "$BOTS_DIR" -D claude -t "$HOME/.claude" 2>/dev/null || true
-  $stow -d "$BOTS_DIR" claude -t "$HOME/.claude"
+  stow -d "$BOTS_DIR" -D claude -t "$HOME/.claude" 2>/dev/null || true
+  stow -d "$BOTS_DIR" claude -t "$HOME/.claude"
 
   for entry in "$BOTS_DIR"/claude/agents/*.md "$BOTS_DIR"/claude/skills/*/; do
     entry="${entry%/}"
@@ -188,32 +185,31 @@ _link_claude() {
 # can be ported into claude/mcp.json.
 _merge_claude_mcp() {
   local live="$1"
-  local jq="/opt/homebrew/bin/jq"
   local tracked="$BOTS_DIR/claude/mcp.json"
   local untracked
   local tmp
 
-  if [[ ! -x "$jq" ]]; then
+  if ! command -v jq >/dev/null; then
     log_error "jq is required to merge Claude MCP servers"
     return 1
   fi
 
   [[ -f "$live" ]] || printf '{}\n' >"$live"
 
-  untracked=$("$jq" -r --slurpfile tracked "$tracked" \
+  untracked=$(jq -r --slurpfile tracked "$tracked" \
     '(.mcpServers // {}) | keys - ($tracked[0].mcpServers | keys) | join(", ")' "$live")
   if [[ -n "$untracked" ]]; then
     log_warn "Untracked Claude MCP servers in $live: $untracked"
     log_dim "Add them to claude/mcp.json to keep them"
   fi
 
-  if "$jq" -e --slurpfile tracked "$tracked" \
+  if jq -e --slurpfile tracked "$tracked" \
     '(.mcpServers // {}) * $tracked[0].mcpServers == (.mcpServers // {})' "$live" >/dev/null; then
     return 0
   fi
 
   tmp=$(mktemp "${TMPDIR:-/tmp}/claude-json.XXXXXX")
-  "$jq" --slurpfile tracked "$tracked" \
+  jq --slurpfile tracked "$tracked" \
     '.mcpServers = (.mcpServers // {}) + $tracked[0].mcpServers' "$live" >"$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$live"
@@ -225,7 +221,6 @@ _merge_claude_mcp() {
 # settings into an ignored file: objects merge key by key and lists concatenate.
 # Changes Claude wrote to the generated file are never overwritten.
 _generate_claude_settings() {
-  local jq="/opt/homebrew/bin/jq"
   local overlay="$WORK_DIR/.agents/claude-settings.json"
   local live="$BOTS_DIR/.generated/claude-settings.json"
   local base="$BOTS_DIR/.generated/claude-settings.base.json"
@@ -235,29 +230,29 @@ _generate_claude_settings() {
   local live_sorted=""
   local base_sorted=""
 
-  if [[ ! -x "$jq" ]]; then
+  if ! command -v jq >/dev/null; then
     log_error "jq is required to generate Claude settings"
     return 1
   fi
 
   [[ -f "$overlay" ]] && sources+=("$overlay")
-  merged=$("$jq" -n '
+  merged=$(jq -n '
     def merge($a; $b):
       if ($a | type) == "object" and ($b | type) == "object" then
         reduce ($b | keys_unsorted[]) as $k ($a; .[$k] = merge($a[$k]; $b[$k]))
       elif ($a | type) == "array" and ($b | type) == "array" then $a + ($b - $a)
       else $b end;
     reduce inputs as $source (null; merge(.; $source))' "${sources[@]}")
-  merged_sorted=$("$jq" -cS . <<<"$merged")
+  merged_sorted=$(jq -cS . <<<"$merged")
 
   mkdir -p "$BOTS_DIR/.generated"
   if [[ -f "$live" ]]; then
-    live_sorted=$("$jq" -cS . "$live")
-    [[ -f "$base" ]] && base_sorted=$("$jq" -cS . "$base")
+    live_sorted=$(jq -cS . "$live")
+    [[ -f "$base" ]] && base_sorted=$(jq -cS . "$base")
     if [[ "$live_sorted" != "$merged_sorted" && "$live_sorted" != "$base_sorted" ]]; then
       log_error "Claude changed its settings since the last bots link"
       diff -u --label generated --label current \
-        <("$jq" -S . "$base" 2>/dev/null || "$jq" -S . <<<"$merged") <("$jq" -S . "$live") || true
+        <(jq -S . "$base" 2>/dev/null || jq -S . <<<"$merged") <(jq -S . "$live") || true
       log_info "Port the change into claude/settings.json or $overlay, or delete $live to discard it, then run bots link again"
       return 1
     fi
@@ -273,17 +268,16 @@ _generate_claude_settings() {
 # Claude's spinnerVerbs take only an inline list, so copy the shared phrases
 # into the tracked settings. The file is rewritten only when the list changed.
 _sync_claude_spinner_verbs() {
-  local jq="/opt/homebrew/bin/jq"
   local phrases="$BOTS_DIR/spinner-verbs.json"
   local settings="$BOTS_DIR/claude/settings.json"
   local synced
 
-  if [[ ! -x "$jq" ]]; then
+  if ! command -v jq >/dev/null; then
     log_error "jq is required to sync Claude spinner verbs"
     return 1
   fi
 
-  synced=$("$jq" --slurpfile phrases "$phrases" \
+  synced=$(jq --slurpfile phrases "$phrases" \
     '.spinnerVerbs = {mode: "replace", verbs: $phrases[0]}' "$settings")
   if [[ "$synced" != "$(cat "$settings")" ]]; then
     printf '%s\n' "$synced" >"$settings"
@@ -292,15 +286,13 @@ _sync_claude_spinner_verbs() {
 }
 
 _link_codex() {
-  local stow="/opt/homebrew/bin/stow"
-
   # Keep Codex's generated .system skills out of the Stow package.
   mkdir -p "$HOME/.codex/skills"
   _remove_legacy_links "$HOME/.codex" "$HOME_DIR/config/codex"
   _remove_dangling_links "$HOME/.codex" "$BOTS_DIR"
   _prepare_codex_hooks
-  $stow -d "$BOTS_DIR" -D codex -t "$HOME/.codex" 2>/dev/null || true
-  $stow -d "$BOTS_DIR" codex -t "$HOME/.codex"
+  stow -d "$BOTS_DIR" -D codex -t "$HOME/.codex" 2>/dev/null || true
+  stow -d "$BOTS_DIR" codex -t "$HOME/.codex"
   _merge_codex_config
 
   _link_file "$(_instructions_file)" "$HOME/.codex/AGENTS.md"
@@ -384,15 +376,14 @@ _link_skills() {
 _prepare_codex_hooks() {
   local src="$BOTS_DIR/codex/hooks.json"
   local dest="$HOME/.codex/hooks.json"
-  local jq="/opt/homebrew/bin/jq"
 
   if [[ -f "$dest" && ! -L "$dest" ]]; then
-    if [[ ! -x "$jq" ]]; then
+    if ! command -v jq >/dev/null; then
       log_error "jq is required to compare Codex hooks"
       return 1
     fi
 
-    if [[ "$("$jq" -cS . "$src")" == "$("$jq" -cS . "$dest")" ]]; then
+    if [[ "$(jq -cS . "$src")" == "$(jq -cS . "$dest")" ]]; then
       rm "$dest"
     else
       log_error "Codex hooks differ from the tracked configuration: $dest"
@@ -408,10 +399,9 @@ _prepare_codex_hooks() {
 _merge_codex_config() {
   local managed="$BOTS_DIR/codex/config.managed.toml"
   local live="$HOME/.codex/config.toml"
-  local yq="/opt/homebrew/bin/yq"
   local tmp
 
-  if [[ ! -x "$yq" ]]; then
+  if ! command -v yq >/dev/null; then
     log_error "yq is required to merge Codex configuration"
     return 1
   fi
@@ -419,9 +409,9 @@ _merge_codex_config() {
   tmp=$(mktemp "${TMPDIR:-/tmp}/codex-config.XXXXXX")
 
   if [[ -f "$live" ]]; then
-    "$yq" eval-all -p=toml -o=toml '. as $item ireduce ({}; . * $item)' "$live" "$managed" >"$tmp"
+    yq eval-all -p=toml -o=toml '. as $item ireduce ({}; . * $item)' "$live" "$managed" >"$tmp"
   else
-    "$yq" -p=toml -o=toml '.' "$managed" >"$tmp"
+    yq -p=toml -o=toml '.' "$managed" >"$tmp"
   fi
 
   chmod 600 "$tmp"
