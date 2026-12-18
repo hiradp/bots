@@ -1,0 +1,6 @@
+# A prompt goes to Auto-review. Only the app tools can require a human reviewer.
+prefix_rule(pattern=["gh", "pr", ["comment", "review"]], decision="forbidden",
+            justification="Use the GitHub app so the user can review the submission.")
+prefix_rule(pattern=["gh", "pr", ["merge", "close", "edit", "create", "ready", "reopen", "lock", "unlock", "revert"]], decision="prompt")
+prefix_rule(pattern=["git", "push"], decision="prompt")
+prefix_rule(pattern=["wrangler"], decision="forbidden")

@@ -9,6 +9,27 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.codex/workspace-context.sh\" && node \"$HOME/.codex/guardrails.mjs\" --context",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/guardrails.mjs\" || exit 2",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

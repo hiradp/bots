@@ -3,6 +3,7 @@
 !/config.managed.toml
 !/hooks.json
 !/review.sh
+!/guardrails.mjs
 !/skills/
 /skills/*
 !/skills/review-code/

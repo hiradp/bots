@@ -1,6 +1,8 @@
 model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 service_tier = "default"
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
 
 [tui]
 status_line = [
@@ -22,3 +24,28 @@ memories = true
 [memories]
 generate_memories = true
 use_memories = true
+
+# Keep publishing decisions with the user even in Auto-review.
+[apps.asdk_app_69a1d78e929881919bba0dbda1f6436d.tools."slack.slack_send_message"]
+approval_mode = "prompt"
+approvals_reviewer = "user"
+
+[apps.asdk_app_69a1d78e929881919bba0dbda1f6436d.tools."slack.slack_schedule_message"]
+approval_mode = "prompt"
+approvals_reviewer = "user"
+
+[apps.asdk_app_69a1d78e929881919bba0dbda1f6436d.tools."slack.slack_create_canvas"]
+approval_mode = "prompt"
+approvals_reviewer = "user"
+
+[apps.connector_76869538009648d5b282a4bb21c3d157.tools."github.add_review_to_pr"]
+approval_mode = "prompt"
+approvals_reviewer = "user"
+
+[apps.connector_76869538009648d5b282a4bb21c3d157.tools."github.add_comment_to_issue"]
+approval_mode = "prompt"
+approvals_reviewer = "user"
+
+[apps.connector_76869538009648d5b282a4bb21c3d157.tools."github.reply_to_review_comment"]
+approval_mode = "prompt"
+approvals_reviewer = "user"

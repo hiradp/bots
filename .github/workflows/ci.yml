@@ -47,3 +47,6 @@ jobs:
 
       - name: Run checks
         run: pnpm check
+
+      - name: Check Codex hooks
+        run: node --test ../tests/codex.test.mjs
