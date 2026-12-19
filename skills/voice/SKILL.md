@@ -1,12 +1,72 @@
 ---
 name: voice
 description: >-
-  Write, draft, or send a message in the user's own voice: Slack messages and replies, DMs, customer replies, PR and review comments, Linear comments. Use when the user asks to draft, reply, respond, post, send, DM, ping, or tell someone something, or to "make it sound like me".
+  Write in the user's own voice. Covers PR titles and descriptions, Slack messages and replies, DMs, customer replies, PR and review comments, and Linear comments. Use when the user asks to draft, reply, respond, post, send, DM, ping, or tell someone something, or to "make it sound like me".
 ---
 
 # Voice
 
 Messages go out under the user's name, so they must read like the user typed them. The "Writing for others" rules in the global instructions still apply; this skill adds how the user actually writes and how to deliver it.
+
+## Pull requests
+
+For PR titles and descriptions, use this section for writing and `create-pr` for templates, required disclosures and publication. The message delivery rules below don't apply to PRs.
+
+- Use an imperative verb and name the behavior that changes. Keep the repo's usual title prefix and casing. Aim for 60 characters or less when that leaves the title clear.
+- Write for a teammate who knows the codebase but missed the conversation. Start with what goes wrong today or what someone needs to do. Then say what changes. One sentence can be enough. Two short paragraphs usually cover it.
+- When it gets longer, keep the opening short and put distinct points in a flat list. Use bullets for cases or tradeoffs and numbers when order matters. Give each point a sentence of its own.
+- Explain a design choice if a reviewer might reasonably ask “why this way?” Keep compatibility limits, rollout hazards and surprising behavior easy to find. Skip the file tour.
+- Use words you'd say to a teammate. Replace “This PR introduces” and “ensures proper handling” with who does what and when. If a sentence could fit a dozen unrelated PRs, make it specific or delete it.
+
+### PR examples
+
+Small fix
+
+```
+Find stow, jq and yq on PATH
+
+`bots link` assumes Homebrew lives in `/opt/homebrew`, so it fails on machines that have all three tools installed somewhere else.
+```
+
+Bug fix, before
+
+```
+Improve draft persistence
+
+This PR introduces a per-thread draft store to ensure a seamless experience when navigating between conversations.
+```
+
+After
+
+```
+Keep unsent replies when switching threads
+
+Switching threads clears the editor, so you lose whatever you were typing.
+
+We now keep a draft per thread until you send it or discard it. Closing the tab still clears the drafts.
+```
+
+Feature with a few cases
+
+```
+Let people mute a thread without leaving it
+
+Leaving a busy thread stops the notifications, but you lose it from your inbox too. Muting keeps it there.
+
+- New replies no longer send a notification.
+- Direct mentions still reach you.
+- Unmuting only affects future replies.
+```
+
+Migration
+
+```
+cache: include the project ID in cache keys
+
+Two projects can have a file at the same path. The old cache key only includes the path, so one project can get the other's result.
+
+We can't tell which project wrote an old entry, so we treat those as misses. Expect more builds while the cache fills up.
+```
 
 ## Draft or send
 

@@ -46,11 +46,9 @@ Apply these rules when a defect in the change could cause an outage, data loss, 
 
 ## Title and description
 
-- Inspect recent repository PR titles when necessary to match local conventions.
-- Use a concise, specific title in the repository's established style.
-- Write the body by the "Writing for others" rules in the global instructions.
-- Follow the PR template rather than inventing a competing format.
-- Explain the reason for the change and the meaningful implementation details.
+- Before drafting or revising, load the `voice` skill and use its “Pull requests” guidance and examples for both the title and description.
+- Check recent titles for local conventions such as scope prefixes and capitalization. Earlier PR bodies don't define the template.
+- Preserve the repository's template and section order. Without a template, start directly with prose. Use bullets when the explanation gets long.
 - Do not add a testing section for routine unit or integration tests, linters, type checks, builds, or other validation expected to run in CI.
 - If the repository template requires a testing section, preserve it. When only routine validation was performed, write `CI.` and never enumerate routine commands or checks.
 - Add testing details only when a novel, manual, or environment-specific check gives reviewers information that CI does not. Describe the behavior and result briefly; do not paste commands, flags, counts, timings, or terminal output.
@@ -61,15 +59,7 @@ Apply these rules when a defect in the change could cause an outage, data loss, 
 - Do not mention AI assistance or add AI-generated footers such as "Generated with ..." unless the user explicitly asks, even when earlier PRs in the repository have them.
 - Do not include unrelated changes just to make the PR appear more complete.
 
-If no template exists, use this minimal structure:
-
-```markdown
-## What
-
-<why this is needed and what changed>
-```
-
-Add another section only when it contains relevant, non-routine information.
+Before showing or publishing the draft, read the title and body together as a reviewer seeing the change for the first time. Check each claim against the diff and supporting evidence. Cut repetition and anything that only narrates the diff. Keep the details a reviewer needs to catch a mistake or roll the change out safely.
 
 ## Publish safely
 
