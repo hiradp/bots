@@ -9,7 +9,7 @@ bin/bots link claude  # re-link one tool
 
 In Codex, use `$review-code` for the current diff or a named target and
 `$review-plan` for a plan in the conversation or a file. Both use Pi's reviewer
-briefs. Astra and Sol run through `codex exec`, and Gemini runs through `pi --print`.
+briefs. Astra runs through `codex exec`, and Gemini runs through `pi --print`.
 
 After `bin/bots link codex`, open `/hooks` in the Codex CLI and review the
 Forest session hook and the shell guardrails. Both need trust before they run.

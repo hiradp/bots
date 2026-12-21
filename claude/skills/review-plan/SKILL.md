@@ -1,6 +1,6 @@
 ---
 name: review-plan
-description: Review an implementation plan with five parallel reviewers (Opus, Fable, GPT-6.3 Astra, GPT-6.2 Sol, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-plan or asks for review-plan by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
+description: Review an implementation plan with five parallel reviewers (Opus, Fable, two GPT-6.3 Astra passes, and Gemini 4 Neon), then verify and merge their findings. Use only when the user invokes /review-plan or asks for review-plan by name, including as one step of a larger request. Do not use for generic review requests or routine self-checking.
 argument-hint: "[plan path or additional instructions]"
 ---
 
@@ -12,8 +12,8 @@ Each invocation runs exactly one read-only review pass over the plan named in $A
 |---|---|
 | Opus | `plan-reviewer` subagent |
 | Fable | `plan-reviewer` subagent, model `fable` |
-| Astra | `codex exec`, model `gpt-6.3-astra` |
-| Sol | `codex exec`, model `gpt-6.2-sol` |
+| Astra 1 | `codex exec`, model `gpt-6.3-astra` |
+| Astra 2 | `codex exec`, model `gpt-6.3-astra` |
 | Neon | `pi --print`, model `google/gemini-4-neon` |
 
 These files live under the Claude config dir, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. Expand them to absolute paths before dispatch, without resolving symlinks:
@@ -52,12 +52,12 @@ Reviewer brief: <absolute path>. Read it before anything else and follow it as y
 
 - **Opus:** an Agent call with subagent type `plan-reviewer` and the Opus task as its prompt.
 - **Fable:** an Agent call with subagent type `plan-reviewer`, model `fable`, and the Fable task as its prompt.
-- **Astra and Sol:** one background Bash call per pass, with `<model>` set to `gpt-6.3-astra` or `gpt-6.2-sol`:
+- **Astra:** one background Bash call per pass, with `<pass>` set to `astra-1` or `astra-2`:
 
   ```bash
-  codex exec --sandbox read-only -C "<repo root>" -m <model> \
-    -c model_reasoning_effort=high -o "<scratch>/<model>.md" - \
-    < "<scratch>/task-<model>.md" > "<scratch>/<model>.log" 2>&1
+  codex exec --sandbox read-only -C "<repo root>" -m gpt-6.3-astra \
+    -c model_reasoning_effort=high -o "<scratch>/<pass>.md" - \
+    < "<scratch>/task-<pass>.md" > "<scratch>/<pass>.log" 2>&1
   ```
 
   Don't add `--ephemeral`: the saved Codex session is how `bots report` counts the pass's usage. Never add flags that widen the sandbox, such as `--add-dir`, `--sandbox workspace-write`, or `--dangerously-bypass-approvals-and-sandbox`. The read-only sandbox lets the reviewer read any path, including a plan outside the repository, and run read-only Git commands. It blocks writes.

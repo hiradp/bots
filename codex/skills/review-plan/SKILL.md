@@ -5,7 +5,7 @@ description: Run Pi’s three parallel implementation plan reviews and verify th
 
 # Review plan
 
-Run one read-only round with Astra 6.3, Sol 6.2 and Gemini 4 Neon.
+Run one read-only round with two independent Astra 6.3 passes and Gemini 4 Neon.
 
 Use the plan the user identifies or the latest complete implementation plan in this conversation. Ask if the plan is missing or ambiguous. Use the matching plan file when available. Leave investigation to the reviewers.
 

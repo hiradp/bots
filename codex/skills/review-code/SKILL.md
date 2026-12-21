@@ -5,7 +5,7 @@ description: Run Pi’s four parallel code review passes and verify the findings
 
 # Review code
 
-Run one read-only round. Astra 6.3, Sol 6.2 and Gemini 4 Neon check correctness and completeness. A separate Astra 6.3 pass checks simplicity and redundant tests.
+Run one read-only round. Two Astra 6.3 passes and Gemini 4 Neon check correctness and completeness. A third Astra 6.3 pass checks simplicity and redundant tests.
 
 ## Prepare
 

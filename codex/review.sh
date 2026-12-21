@@ -60,8 +60,8 @@ if [[ $kind == code ]]; then
   focus=correctness/completeness
   start_pass astra-simplicity gpt-6.3-astra simplicity
 fi
-start_pass astra gpt-6.3-astra "$focus"
-start_pass sol gpt-6.2-sol "$focus"
+start_pass astra-1 gpt-6.3-astra "$focus"
+start_pass astra-2 gpt-6.3-astra "$focus"
 start_pass neon google/gemini-4-neon "$focus"
 
 failed=0
