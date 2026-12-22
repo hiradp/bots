@@ -509,6 +509,33 @@ export function aggregateUsage(
   };
 }
 
+/** One request, or other metered work such as compaction, and where it was made. */
+export interface UsageRecord extends UsageTotals {
+  timestamp: number;
+  provider: string;
+  /** Empty when the entry names none. */
+  model: string;
+  cwd: string;
+}
+
+/** Everything the sessions used, each once: a forked session repeats its parent's entries. */
+export function listUsage(sessions: readonly UsageSession[]): UsageRecord[] {
+  const always: UsageWindow = { start: -Infinity, end: Infinity };
+  const seen = new Set<string>();
+  const records: UsageRecord[] = [];
+  for (const { cwd, entries } of sessions) {
+    for (const entry of entries) {
+      for (const event of eventsFromEntry(entry, always)) {
+        if (seen.has(event.fingerprint)) continue;
+        seen.add(event.fingerprint);
+        const { timestamp, provider, model, usage } = event;
+        records.push({ timestamp, provider, model, cwd, ...usage });
+      }
+    }
+  }
+  return records;
+}
+
 /** Every session's entries with the directory it was started in. */
 export async function loadUsageSessions(
   options: LoadUsageOptions = {},

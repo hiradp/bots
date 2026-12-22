@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { aggregateUsage } from "../usage/index.ts";
+import { listUsage } from "../usage/report.ts";
 
 // Calendar bucketing depends on the local zone, so pin one with daylight-saving transitions.
 process.env.TZ = "America/Los_Angeles";
@@ -121,4 +122,20 @@ test("skips entries outside the reporting window before fingerprinting them", ()
 
   assert.equal(report.eventCount, 0);
   assert.equal(report.periods.month.totals.input, 0);
+});
+
+test("lists what a forked session repeats once, where it was first made", () => {
+  const first = assistantEntry("first", new Date(2025, 0, 1), 10);
+  const second = assistantEntry("second", new Date(2026, 5, 1), 20);
+  const records = listUsage([
+    { cwd: "/api", entries: [first] },
+    { cwd: "/web", entries: [first, second] },
+  ]);
+  assert.deepEqual(
+    records.map(({ cwd, input }) => [cwd, input]),
+    [
+      ["/api", 10],
+      ["/web", 20],
+    ],
+  );
 });

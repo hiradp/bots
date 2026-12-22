@@ -91,7 +91,8 @@ Commands:
   link [tools...]       Link agent configs using stow (default: all)
   upgrade               Pull latest, install Pi dependencies, and re-link
   report [--json]       Show subscription quota and API-equivalent spend across
-                        Pi, Claude (~/.claude), and Codex; --json prints it as data
+                        Pi, Claude (~/.claude), and Codex; --json prints it as data,
+                        and --history prints everything on disk by hour and directory
   help                  Show this help message
 
 Tools:

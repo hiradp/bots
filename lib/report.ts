@@ -10,17 +10,24 @@
 // Only the default Claude identity (~/.claude) is counted. Runs a harness starts for another
 // agent without persisting a session (Pi subagents and historical `claude` tool runs) are
 // counted under the harness that started them.
+//
+// `bots report --history` prints everything the transcripts hold as JSON instead: usage per hour,
+// harness, model, and directory, with no quota.
 
 import { execFile } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { zstdDecompress } from "node:zlib";
 import {
   addLocalDays,
   addTotals,
   aggregateUsage,
   compareUsage,
+  emptyTotals,
+  listUsage,
   loadUsageSessions,
   type UsageSession,
 } from "../pi/extensions/usage/report.ts";
@@ -46,6 +53,9 @@ interface Price {
 
 // Models Pi's catalog doesn't list yet, from Anthropic's published prices.
 const EXTRA_PRICES: Record<string, Price> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-mythos-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
@@ -103,7 +113,8 @@ interface Request {
 }
 
 /**
- * JSONL files under `dir` modified at or after `since`. A Claude Code subagent transcript
+ * JSONL files under `dir` modified at or after `since`, including the ones Codex compresses
+ * once they're a week old. A Claude Code subagent transcript
  * (`<session>/subagents/*.jsonl`) comes along with its session's, so the session is read whole.
  */
 async function transcripts(dir: string, since: number): Promise<string[]> {
@@ -115,7 +126,7 @@ async function transcripts(dir: string, since: number): Promise<string[]> {
   }
   const modified = new Map<string, number>();
   for (const name of names) {
-    if (name.endsWith(".jsonl")) modified.set(name, (await stat(join(dir, name))).mtimeMs);
+    if (/\.jsonl(\.zst)?$/.test(name)) modified.set(name, (await stat(join(dir, name))).mtimeMs);
   }
   const files: string[] = [];
   for (const [name, mtime] of modified) {
@@ -126,9 +137,23 @@ async function transcripts(dir: string, since: number): Promise<string[]> {
   return files;
 }
 
-function* jsonLines(content: string): Generator<Record<string, any>> {
+const decompress = promisify(zstdDecompress);
+
+async function readTranscript(file: string): Promise<string> {
+  const content = await readFile(file);
+  return (file.endsWith(".zst") ? await decompress(content) : content).toString("utf8");
+}
+
+/** Codex sometimes records its directory as a file URL. */
+function directory(cwd: unknown): string {
+  if (typeof cwd !== "string") return "";
+  return cwd.startsWith("file://") ? fileURLToPath(cwd) : cwd;
+}
+
+/** `only` skips other lines unparsed. */
+function* jsonLines(content: string, only?: RegExp): Generator<Record<string, any>> {
   for (const line of content.split("\n")) {
-    if (!line) continue;
+    if (!line || (only && !only.test(line))) continue;
     try {
       yield JSON.parse(line);
     } catch {
@@ -157,7 +182,7 @@ async function claudeRequests(since: number, prices: Map<string, Price>): Promis
   const sessionCosts = new Map<string, SessionCost>();
   for (const file of await transcripts(join(CLAUDE_DIR, "projects"), since)) {
     let lastTimestamp = 0;
-    for (const line of jsonLines(await readFile(file, "utf8"))) {
+    for (const line of jsonLines(await readTranscript(file))) {
       const timestamp = Date.parse(line.timestamp);
       if (Number.isFinite(timestamp)) lastTimestamp = timestamp;
       if (line.type === "cost-state" && typeof line.sessionId === "string") {
@@ -192,7 +217,7 @@ async function claudeRequests(since: number, prices: Map<string, Price>): Promis
         session: typeof line.sessionId === "string" ? line.sessionId : "",
         timestamp,
         model: message.model,
-        project: typeof line.cwd === "string" ? line.cwd : "",
+        project: directory(line.cwd),
         input: count(usage.input_tokens),
         output,
         cacheRead: count(usage.cache_read_input_tokens),
@@ -268,6 +293,9 @@ interface RateLimitSnapshot {
   limits: Record<string, any>;
 }
 
+/** The lines that say who, where, and how much. */
+const CODEX_LINES = /"(?:session_meta|turn_context|token_count)"/;
+
 // Codex records cumulative thread usage in `token_count` events; each event's increase over the
 // previous one is a request. Forked threads copy earlier events verbatim, so events are keyed by
 // timestamp and cumulative total to count them once.
@@ -286,14 +314,14 @@ async function codexRequests(
     let model = "unknown";
     let project = "";
     let previous = { input: 0, cached: 0, written: 0, output: 0 };
-    for (const line of jsonLines(await readFile(file, "utf8"))) {
+    for (const line of jsonLines(await readTranscript(file), CODEX_LINES)) {
       const payload = line.payload;
       if (line.type === "turn_context" && payload?.model) model = payload.model;
       if (
         (line.type === "session_meta" || line.type === "turn_context") &&
         typeof payload?.cwd === "string"
       ) {
-        project = payload.cwd;
+        project = directory(payload.cwd);
       }
       if (line.type !== "event_msg" || payload?.type !== "token_count") continue;
 
@@ -811,16 +839,50 @@ function render(summary: Summary): string {
 }
 
 // ------------------------------------------------------------------------------
+// History
+// ------------------------------------------------------------------------------
+
+/** What one harness used with one model in one directory during one hour. */
+interface HistoryHour extends UsageTotals {
+  /** The start of the local hour. */
+  start: number;
+  harness: string;
+  model: string;
+  project: string;
+  requests: number;
+}
+
+function hourly(harness: string, requests: Omit<Request, "key">[]): HistoryHour[] {
+  const hours = new Map<string, HistoryHour>();
+  for (const request of requests) {
+    const start = new Date(request.timestamp).setMinutes(0, 0, 0);
+    // Pi prefixes some models with their provider, such as `openai-codex/gpt-6-astra`.
+    const model = request.model.split("/").at(-1)!;
+    const { project } = request;
+    const key = JSON.stringify([start, model, project]);
+    let hour = hours.get(key);
+    if (!hour) {
+      hour = { start, harness, model, project, requests: 0, ...emptyTotals() };
+      hours.set(key, hour);
+    }
+    addTotals(hour, request);
+    hour.requests++;
+  }
+  return [...hours.values()];
+}
+
+// ------------------------------------------------------------------------------
 // Main
 // ------------------------------------------------------------------------------
 
+const history = process.argv.includes("--history");
 const now = new Date();
 const today = new Date(now);
 today.setHours(0, 0, 0, 0);
 const monthStart = new Date(today);
 monthStart.setDate(1);
 // The earliest bucket the aggregator reports: the month, or the 30-day weekly trend.
-const since = Math.min(monthStart.getTime(), addLocalDays(today.getTime(), -29));
+const since = history ? 0 : Math.min(monthStart.getTime(), addLocalDays(today.getTime(), -29));
 
 const prices = await loadPrices();
 const [pi, claude, codex] = await Promise.all([
@@ -828,14 +890,31 @@ const [pi, claude, codex] = await Promise.all([
   claudeRequests(since, prices),
   codexRequests(since, prices),
 ]);
-const quotas = await Promise.all([claudeQuota(), codexQuota(codex.rateLimits)]);
-
 const unpriced = new Set(
   [...claude, ...codex.requests]
     .filter((request) => !prices.has(request.model))
     .map((r) => r.model),
 );
 
+if (history) {
+  const piUsage = listUsage(pi.sessions).map((r) => ({ ...r, project: directory(r.cwd) }));
+  const hours = [
+    ...hourly("PI", piUsage.filter((r) => r.provider !== "google")),
+    ...hourly("GEMINI", piUsage.filter((r) => r.provider === "google")),
+    ...hourly("CLAUDE", claude),
+    ...hourly("CODEX", codex.requests),
+  ].sort((a, b) => a.start - b.start);
+  const json = JSON.stringify({
+    generatedAt: now.getTime(),
+    hours,
+    unpriced: [...unpriced].sort(),
+  });
+  // Exiting before a pipe has taken it all would cut it short.
+  await new Promise((done) => process.stdout.write(`${json}\n`, done));
+  process.exit();
+}
+
+const quotas = await Promise.all([claudeQuota(), codexQuota(codex.rateLimits)]);
 const projects: ProjectUsage = new Map();
 for (const harness of [
   sessionProjects(pi.sessions, now),
